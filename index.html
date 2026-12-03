@@ -305,7 +305,7 @@ function spawnSnake() {
     while (G.snakes.some(s => s.word[0] === word[0]) && guard++ < 6) word = drawWord(G.level);
   }
   G.snakes.push({
-    id: snakeSeq++, lane, y: -46, word, typed: 0,
+    id: snakeSeq++, lane, y: 20, word, typed: 0,
     color: SNAKE_COLORS[Math.floor(Math.random() * SNAKE_COLORS.length)],
     speed: cfg.speed * (0.88 + Math.random() * 0.24),
     phase: Math.random() * Math.PI * 2,
