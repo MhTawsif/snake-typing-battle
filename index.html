@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Snake Typing Battle — a typing game for kids</title>
+<meta name="description" content="A kid-friendly rail-shooter typing game: silly snakes carry words down the track, type the word to zap the snake! Built for poidh bounty #1573.">
+<!-- Open Graph (image lives next to this file) -->
+<meta property="og:title" content="Snake Typing Battle">
+<meta property="og:description" content="Type the words, zap the snakes! A kid-friendly typing rail-shooter built for poidh bounty #1573.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="og-image.png">
+<style>
+  /* ============================================================
+     Snake Typing Battle — styles
+     Bright, friendly, big tap targets. No external assets.
+     ============================================================ */
+  :root{
+    --ink:#22304a;
+    --panel:#ffffff;
+    --accent:#ff8c42;
+    --accent2:#4dabf7;
+    --good:#37b24d;
+    --bad:#ff6b6b;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; padding:0; }
+  body{
+    font-family:"Baloo 2","Comic Sans MS","Chalkboard SE","Segoe UI",system-ui,sans-serif;
+    background:linear-gradient(180deg,#6ec3ff 0%,#a8e0ff 55%,#d8f7ff 100%);
+    color:var(--ink);
+    min-height:100vh;
+    display:flex; flex-direction:column; align-items:center;
+    padding:14px 10px 26px;
+    user-select:none;
+  }
+  h1.logo{
+    margin:2px 0 8px; font-size:clamp(26px,4.5vw,40px); letter-spacing:.5px;
+    color:#fff; text-shadow:0 3px 0 #2b7bbb, 0 6px 14px rgba(0,60,110,.35);
+  }
+  h1.logo .zap{ color:#ffe066; text-shadow:0 3px 0 #e8a100, 0 6px 14px rgba(0,60,110,.35); }
+
+  #stage{
+    position:relative; width:min(96vw,900px); aspect-ratio:3/2;
+    border-radius:22px; overflow:hidden;
+    box-shadow:0 18px 40px rgba(10,60,110,.35), inset 0 0 0 4px rgba(255,255,255,.55);
+    background:#8ed6ff;
+  }
+  canvas#game{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+  #stage.shake{ animation:shake .22s ease-in-out; }
+  @keyframes shake{ 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+
+  /* ---------- HUD ---------- */
+  #hud{
+    position:absolute; top:0; left:0; right:0;
+    display:flex; justify-content:space-between; align-items:flex-start;
+    padding:10px 12px; pointer-events:none; z-index:5;
+  }
+  .hud-box{
+    background:rgba(255,255,255,.92); border-radius:14px; padding:6px 14px;
+    box-shadow:0 4px 10px rgba(10,60,110,.18); font-weight:700;
+    font-size:clamp(14px,2.4vw,20px); line-height:1.15; text-align:center;
+  }
+  .hud-box small{ display:block; font-size:.58em; font-weight:800; letter-spacing:.12em; color:#5b7a99; text-transform:uppercase; }
+  #hearts{ display:flex; gap:3px; justify-content:center; margin-top:2px; }
+  #hearts svg{ width:22px; height:20px; }
+  #streak{ color:#f08c00; }
+  #muteBtn{
+    pointer-events:auto; cursor:pointer; border:none; margin-left:8px;
+    width:44px; height:44px; border-radius:50%;
+    background:rgba(255,255,255,.92); box-shadow:0 4px 10px rgba(10,60,110,.18);
+    display:flex; align-items:center; justify-content:center;
+  }
+  #muteBtn svg{ width:24px; height:24px; }
+  .hud-right{ display:flex; align-items:flex-start; }
+
+  /* ---------- Overlay screens (start / win / game over) ---------- */
+  .screen{
+    position:absolute; inset:0; z-index:10;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:20px;
+    background:rgba(24,64,110,.45); backdrop-filter:blur(2px);
+  }
+  .screen.hidden{ display:none; }
+  .card{
+    background:var(--panel); border-radius:24px; padding:26px 30px; max-width:560px;
+    box-shadow:0 16px 34px rgba(10,40,80,.35);
+  }
+  .card h2{ margin:0 0 6px; font-size:clamp(26px,4.5vw,38px); }
+  .card p{ margin:6px 0; font-size:clamp(15px,2.6vw,19px); }
+  .card .howto{ text-align:left; margin:12px auto 4px; max-width:420px; }
+  .card .howto li{ margin:5px 0; font-size:clamp(14px,2.4vw,18px); }
+  .big-btn{
+    margin-top:16px; cursor:pointer; border:none; border-radius:999px;
+    padding:14px 38px; font:inherit; font-weight:800; font-size:clamp(18px,3vw,23px);
+    color:#fff; background:linear-gradient(180deg,#ffa94d,#ff8c42);
+    box-shadow:0 6px 0 #e8590c, 0 12px 22px rgba(232,89,12,.35);
+    transition:transform .06s ease, box-shadow .06s ease;
+  }
+  .big-btn:active{ transform:translateY(4px); box-shadow:0 2px 0 #e8590c, 0 6px 14px rgba(232,89,12,.35); }
+  .big-btn.blue{ background:linear-gradient(180deg,#74c0fc,#4dabf7); box-shadow:0 6px 0 #1971c2, 0 12px 22px rgba(25,113,194,.35); }
+  .big-btn.blue:active{ box-shadow:0 2px 0 #1971c2, 0 6px 14px rgba(25,113,194,.35); }
+  .btn-row{ display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+  #finalScore{ font-size:clamp(30px,5.5vw,44px); font-weight:800; color:#f08c00; }
+
+  /* ---------- Level banner ---------- */
+  #banner{
+    position:absolute; left:50%; top:38%; transform:translate(-50%,-50%) scale(.8);
+    z-index:8; pointer-events:none; opacity:0;
+    background:rgba(255,255,255,.95); border-radius:20px; padding:14px 30px;
+    font-size:clamp(22px,4.4vw,36px); font-weight:800; color:var(--ink);
+    box-shadow:0 12px 28px rgba(10,60,110,.3); text-align:center;
+    transition:opacity .18s ease, transform .18s ease;
+  }
+  #banner.show{ opacity:1; transform:translate(-50%,-50%) scale(1); }
+  #banner small{ display:block; font-size:.5em; color:#5b7a99; font-weight:700; }
+
+  /* ---------- On-screen keyboard (touch players) ---------- */
+  #keyboard{ width:min(96vw,900px); margin-top:12px; display:none; flex-direction:column; gap:6px; }
+  #keyboard .row{ display:flex; gap:6px; justify-content:center; }
+  #keyboard button{
+    flex:1; max-width:64px; padding:12px 0; border:none; border-radius:12px; cursor:pointer;
+    font:inherit; font-weight:800; font-size:19px; color:var(--ink);
+    background:#fff; box-shadow:0 4px 0 #b9d6ea;
+  }
+  #keyboard button:active{ transform:translateY(3px); box-shadow:0 1px 0 #b9d6ea; }
+  body.touch #keyboard{ display:flex; }
+  .hint{ margin-top:10px; color:#155a8a; font-weight:700; font-size:14px; text-align:center; }
+</style>
+</head>
+<body>
+  <h1 class="logo">Snake Typing <span class="zap">Battle</span></h1>
+
+  <div id="stage">
+    <canvas id="game" width="900" height="600"></canvas>
+
+    <!-- HUD -->
+    <div id="hud">
+      <div class="hud-box"><small>Score</small><span id="score">0</span></div>
+      <div class="hud-box"><small>Level <span id="level">1</span></small><span id="progress">0 / 8 zapped</span><div id="streak"></div></div>
+      <div class="hud-right">
+        <div class="hud-box"><small>Hearts</small><div id="hearts"></div></div>
+        <button id="muteBtn" title="Sound on/off (M)" aria-label="Toggle sound"></button>
+      </div>
+    </div>
+
+    <!-- Level banner -->
+    <div id="banner"></div>
+
+    <!-- Start screen -->
+    <div class="screen" id="startScreen">
+      <div class="card">
+        <h2>Silly snakes are sliding down the track!</h2>
+        <p>Each snake carries a word. Type the word to zap it with your blaster before it reaches you.</p>
+        <ul class="howto">
+          <li>Look at the word bubble on a snake.</li>
+          <li>Type the letters one by one. Right letters fire your blaster!</li>
+          <li>Finish the whole word to zap the snake and earn points.</li>
+          <li>Words get longer as you level up. You have 3 hearts. Good luck, hero!</li>
+        </ul>
+        <button class="big-btn" id="startBtn">Start Playing</button>
+      </div>
+    </div>
+
+    <!-- End screen (win or game over, filled in by JS) -->
+    <div class="screen hidden" id="endScreen">
+      <div class="card">
+        <h2 id="endTitle">Game Over</h2>
+        <p id="endMsg"></p>
+        <div id="finalScore">0</div>
+        <p id="bestLine"></p>
+        <div class="btn-row">
+          <button class="big-btn" id="againBtn">Play Again</button>
+          <button class="big-btn blue hidden" id="endlessBtn" style="display:none">Keep Going (Endless)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Touch keyboard (shown only on touch devices) -->
+  <div id="keyboard" aria-hidden="true"></div>
+  <div class="hint">Tip: you can also press M to mute, and P to pause.</div>
+
+<script>
+"use strict";
+/* ================================================================
+   Snake Typing Battle
+   A kid-friendly rail-shooter typing game.
+   Snakes ride lanes toward the hero at the bottom of the screen.
+   Each snake carries a word: type it correctly to fire the hero's
+   blaster and zap the snake. Words grow longer every level.
+   Single file, no external assets. MIT licensed (see LICENSE).
+   Built for poidh bounty #1573 — https://poidh.xyz/base/bounty/1573
+   ================================================================ */
+
+/* ---------------- Word bank & level design ----------------
+   Level 1 starts with single letters and tiny words, then every
+   level adds length and speed, exactly like a typing tutor.     */
+const WORD_BANK = {
+  1: ["a","b","c","d","e","f","g","h","m","s","t",
+      "cat","sun","egg","dog","pig","bus","hat","cup","bee","ant",
+      "cow","fox","jam","map","owl","pen","red","top","van","web","zip","run","hop"],
+  2: ["fish","frog","bird","cake","moon","star","tree","book","ball","bear",
+      "duck","lion","rain","snow","boat","kite","milk","jump","sing","play",
+      "read","swim","cook","gold","pink","blue","hand","rock","ship","leaf"],
+  3: ["apple","tiger","happy","water","house","mouse","horse","snake","grape","lemon",
+      "pizza","robot","sunny","cloud","beach","music","dance","smile","plant","bread",
+      "zebra","panda","koala","mango","peach","river","storm","candy","honey","tulip"],
+  4: ["banana","dragon","rocket","jungle","monkey","pirate","garden","castle","orange","purple",
+      "school","friend","winter","summer","puzzle","turtle","rabbit","kitten","puppy","window",
+      "bridge","candle","market","picnic","planet","sailor","temple","velvet","walnut","yellow"],
+  5: ["rainbow","dolphin","balloon","giraffe","popcorn","cupcake","starfish","sunshine","elephant","kangaroo",
+      "octopus","penguin","avocado","bicycle","campfire","dinosaur","emerald","firefly","holiday","iceberg"]
+};
+const LEVELS = {
+  1: { count: 8,  speed: 25, spawnMs: 2400, maxOn: 2 },
+  2: { count: 10, speed: 33, spawnMs: 2100, maxOn: 3 },
+  3: { count: 12, speed: 41, spawnMs: 1850, maxOn: 3 },
+  4: { count: 14, speed: 50, spawnMs: 1600, maxOn: 4 },
+  5: { count: 16, speed: 60, spawnMs: 1400, maxOn: 4 }
+};
+const LAST_LEVEL = 5;
+const SNAKE_COLORS = ["#ff6b6b","#ffa94d","#ffd43b","#69db7c","#4dabf7","#b197fc","#f783ac","#63e6be"];
+const CHEERS = ["Great!","Awesome!","Super!","You did it!","Wow!","Brilliant!","Fantastic!","Way to go!"];
+
+/* ---------------- Tiny WebAudio bleeps ---------------- */
+const Sound = {
+  ctx: null, muted: false,
+  ensure() {
+    if (!this.ctx) {
+      try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { this.ctx = null; }
+    }
+    if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+  },
+  tone(freq, dur, type, vol, when) {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime + (when || 0);
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(vol || 0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(this.ctx.destination);
+    o.start(t); o.stop(t + dur);
+  },
+  letter(combo) { this.tone(520 + Math.min(combo, 20) * 22, 0.09, "triangle", 0.14); },
+  word() { [660, 780, 990].forEach((f, i) => this.tone(f, 0.12, "triangle", 0.13, i * 0.06)); },
+  wrong() { this.tone(170, 0.15, "sine", 0.07); },
+  hurt() { [420, 320, 240].forEach((f, i) => this.tone(f, 0.14, "sine", 0.1, i * 0.08)); },
+  level() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.16, "triangle", 0.13, i * 0.09)); },
+  win() { [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.22, "triangle", 0.13, i * 0.11)); }
+};
+
+/* ---------------- Canvas & game state ---------------- */
+const W = 900, H = 600, HERO_Y = 505, DANGER_Y = 468;
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const LANES = 5;
+function laneSpawnX(lane) { return 130 + lane * 160; }              // top of the rail
+function laneXAt(lane, y) {                                          // rails lean toward the hero
+  const t = Math.max(0, Math.min(1, y / HERO_Y));
+  return laneSpawnX(lane) + (W / 2 - laneSpawnX(lane)) * t * 0.38;
+}
+
+const G = {
+  mode: "start",          // start | playing | paused | won | over
+  endless: false,
+  level: 1, score: 0, best: 0, hearts: 3,
+  zappedThisLevel: 0, spawnedThisLevel: 0, spawnTimer: 0, firstSpawns: 0,
+  snakes: [], particles: [], floaters: [], beams: [],
+  target: null, streak: 0, clouds: [], shakeT: 0, time: 0
+};
+try { G.best = parseInt(localStorage.getItem("snakeTypingBest") || "0", 10) || 0; } catch (e) { G.best = 0; }
+for (let i = 0; i < 6; i++) G.clouds.push({ x: Math.random() * W, y: 26 + Math.random() * 90, s: 0.6 + Math.random() * 0.9, v: 4 + Math.random() * 7 });
+
+let wordBag = [];
+function drawWord(level) {
+  const bank = WORD_BANK[Math.min(level, LAST_LEVEL)];
+  if (!wordBag.length || wordBag._level !== level) { wordBag = shuffle(bank.slice()); wordBag._level = level; }
+  return wordBag.pop();
+}
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function levelCfg(level) {
+  if (level <= LAST_LEVEL) return LEVELS[level];
+  const base = LEVELS[LAST_LEVEL];  // endless: keep growing gently
+  return { count: base.count + (level - LAST_LEVEL) * 2, speed: base.speed + (level - LAST_LEVEL) * 6, spawnMs: Math.max(900, base.spawnMs - (level - LAST_LEVEL) * 80), maxOn: 4 };
+}
+
+/* ---------------- Snakes ---------------- */
+let snakeSeq = 0;
+function spawnSnake() {
+  const cfg = levelCfg(G.level);
+  // pick a lane that is not too crowded near the top
+  const busy = new Set(G.snakes.filter(s => s.y < 130).map(s => s.lane));
+  const free = [0, 1, 2, 3, 4].filter(l => !busy.has(l));
+  const lane = free.length ? free[Math.floor(Math.random() * free.length)] : Math.floor(Math.random() * LANES);
+  let word;
+  if (G.level === 1 && G.firstSpawns < 2) {           // very first snakes: single letters
+    word = WORD_BANK[1][Math.floor(Math.random() * 11)];
+    G.firstSpawns++;
+  } else {
+    word = drawWord(G.level);
+    // avoid two snakes on screen starting with the same letter when we can
+    let guard = 0;
+    while (G.snakes.some(s => s.word[0] === word[0]) && guard++ < 6) word = drawWord(G.level);
+  }
+  G.snakes.push({
+    id: snakeSeq++, lane, y: -46, word, typed: 0,
+    color: SNAKE_COLORS[Math.floor(Math.random() * SNAKE_COLORS.length)],
+    speed: cfg.speed * (0.88 + Math.random() * 0.24),
+    phase: Math.random() * Math.PI * 2,
+    tongue: Math.random() * 2
+  });
+  G.spawnedThisLevel++;
+}
+function comboMult() { return 1 + Math.min(4, Math.floor(G.streak / 10)); }
+
+function zapSnake(s) {
+  const head = snakeHead(s);
+  burst(head.x, head.y, s.color);
+  addFloater(head.x, head.y - 34, CHEERS[Math.floor(Math.random() * CHEERS.length)], "#f08c00");
+  G.score += s.word.length * 5 * comboMult();
+  G.zappedThisLevel++;
+  if (G.target === s) G.target = null;
+  G.snakes = G.snakes.filter(x => x !== s);
+  Sound.word();
+  updateHUD();
+  checkLevelEnd();
+}
+function snakeEscaped(s) {
+  const head = snakeHead(s);
+  addFloater(head.x, head.y - 20, "It tickled past!", "#e03131");
+  if (G.target === s) G.target = null;
+  G.snakes = G.snakes.filter(x => x !== s);
+  G.hearts--;
+  G.streak = 0;
+  Sound.hurt();
+  updateHUD();
+  if (G.hearts <= 0) return gameOver();
+  checkLevelEnd();
+}
+function checkLevelEnd() {
+  const cfg = levelCfg(G.level);
+  const doneSpawning = G.spawnedThisLevel >= cfg.count;
+  if (doneSpawning && G.snakes.length === 0 && G.mode === "playing") {
+    if (G.level >= LAST_LEVEL && !G.endless) return winGame();
+    G.level++;
+    G.zappedThisLevel = 0; G.spawnedThisLevel = 0; G.spawnTimer = 900; wordBag = [];
+    showBanner("Level " + G.level, G.level <= LAST_LEVEL ? "Longer words, faster snakes!" : "Endless mode: how far can you go?");
+    Sound.level();
+    updateHUD();
+  }
+}
+
+/* ---------------- Typing ----------------
+   Auto-target: the snake you are typing stays locked. If you type
+   the first letter of a different (lower = more dangerous) snake,
+   the blaster switches to it. Wrong keys only wiggle the screen
+   a little and play a soft boop: no harsh punishment for kids.   */
+function handleKey(raw) {
+  if (G.mode !== "playing") return;
+  const key = (raw || "").toLowerCase();
+  if (!/^[a-z]$/.test(key)) return;
+  Sound.ensure();
+
+  if (G.target && G.target.word[G.target.typed] === key) return correctKey(G.target, key);
+  // find the most dangerous snake whose next needed letter matches
+  const cands = G.snakes
+    .filter(s => s.word[s.typed] === key)
+    .sort((a, b) => b.y - a.y);
+  if (cands.length) { G.target = cands[0]; return correctKey(G.target, key); }
+  wrongKey();
+}
+function correctKey(s, key) {
+  s.typed++;
+  G.streak++;
+  const head = snakeHead(s);
+  G.beams.push({ x1: W / 2, y1: HERO_Y - 58, x2: head.x, y2: head.y, life: 1 });
+  sparks(head.x, head.y, 4, "#ffe066");
+  G.score += 10 * comboMult();
+  Sound.letter(G.streak);
+  if (s.typed >= s.word.length) zapSnake(s);
+  updateHUD();
+}
+function wrongKey() {
+  G.streak = 0;
+  G.shakeT = 0.22;
+  document.getElementById("stage").classList.remove("shake");
+  void document.getElementById("stage").offsetWidth;   // restart the CSS animation
+  document.getElementById("stage").classList.add("shake");
+  Sound.wrong();
+  updateHUD();
+}
+window.addEventListener("keydown", (e) => {
+  if (e.key === "m" || e.key === "M") return toggleMute();
+  if ((e.key === "p" || e.key === "P") && (G.mode === "playing" || G.mode === "paused")) return togglePause();
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  handleKey(e.key);
+});
+
+/* ---------------- Particles & floaters ---------------- */
+function burst(x, y, color) {
+  for (let i = 0; i < 26; i++) {
+    const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 190;
+    G.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: 1, decay: 1.4 + Math.random(), size: 3 + Math.random() * 5, color: Math.random() < 0.4 ? "#ffe066" : color, star: Math.random() < 0.5 });
+  }
+}
+function sparks(x, y, n, color) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = 30 + Math.random() * 80;
+    G.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.7, decay: 3.2, size: 2 + Math.random() * 3, color, star: false });
+  }
+}
+function addFloater(x, y, text, color) { G.particles.push({ floater: true, x, y, vy: -46, life: 1.25, decay: 0.85, text, color }); }
+
+/* ---------------- Flow ---------------- */
+const $ = id => document.getElementById(id);
+function startGame(endless) {
+  Sound.ensure();
+  Object.assign(G, { mode: "playing", endless: !!endless, level: 1, score: 0, hearts: 3, streak: 0,
+    zappedThisLevel: 0, spawnedThisLevel: 0, spawnTimer: 350, firstSpawns: 0,
+    snakes: [], particles: [], floaters: [], beams: [], target: null });
+  wordBag = [];
+  $("startScreen").classList.add("hidden");
+  $("endScreen").classList.add("hidden");
+  showBanner("Level 1", "Tiny words first. You can do it!");
+  updateHUD();
+}
+function winGame() {
+  G.mode = "won";
+  Sound.win();
+  finishToScreen("You Win, Master Typer!", "You zapped every snake through all " + LAST_LEVEL + " levels. Amazing typing!");
+}
+function gameOver() {
+  G.mode = "over";
+  finishToScreen("Good Try, Hero!", "The silly snakes tickled past this time. Every great typer practices, try again!");
+}
+function finishToScreen(title, msg) {
+  if (G.score > G.best) { G.best = G.score; try { localStorage.setItem("snakeTypingBest", String(G.best)); } catch (e) {} }
+  $("endTitle").textContent = title;
+  $("endMsg").textContent = msg;
+  $("finalScore").textContent = G.score + " points";
+  $("bestLine").textContent = "Best score so far: " + G.best;
+  $("endlessBtn").style.display = G.mode === "won" ? "" : "none";
+  $("endScreen").classList.remove("hidden");
+  updateHUD();
+}
+function togglePause() {
+  if (G.mode === "playing") { G.mode = "paused"; showBanner("Paused", "Press P to keep playing"); }
+  else if (G.mode === "paused") { G.mode = "playing"; hideBanner(); }
+}
+let bannerTimer = null;
+function showBanner(main, sub) {
+  const b = $("banner");
+  b.innerHTML = main + (sub ? "<small>" + sub + "</small>" : "");
+  b.classList.add("show");
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(hideBanner, 1500);
+}
+function hideBanner() { $("banner").classList.remove("show"); }
+
+function toggleMute() {
+  Sound.muted = !Sound.muted;
+  drawMuteBtn();
+}
+function drawMuteBtn() {
+  const on = '<svg viewBox="0 0 24 24" fill="none"><path d="M4 9v6h4l6 5V4L8 9H4z" fill="#22304a"/><path d="M17 8.5a5 5 0 010 7M19.5 6a8.5 8.5 0 010 12" stroke="#22304a" stroke-width="2" stroke-linecap="round"/></svg>';
+  const off = '<svg viewBox="0 0 24 24" fill="none"><path d="M4 9v6h4l6 5V4L8 9H4z" fill="#868e96"/><path d="M17 9l6 6M23 9l-6 6" stroke="#e03131" stroke-width="2" stroke-linecap="round"/></svg>';
+  $("muteBtn").innerHTML = Sound.muted ? off : on;
+}
+function heartSVG(full) {
+  return '<svg viewBox="0 0 24 22"><path d="M12 20.5C6 15.5 2 11.8 2 7.4 2 3.9 4.7 1.5 7.7 1.5c1.8 0 3.4 1 4.3 2.4.9-1.4 2.5-2.4 4.3-2.4 3 0 5.7 2.4 5.7 5.9 0 4.4-4 8.1-10 13.1z" fill="' + (full ? "#ff5d73" : "#dee2e6") + '" stroke="#c2255c" stroke-width="1.4"/></svg>';
+}
+function updateHUD() {
+  $("score").textContent = G.score;
+  $("level").textContent = G.level;
+  $("progress").textContent = G.zappedThisLevel + " / " + levelCfg(G.level).count + " zapped";
+  $("streak").textContent = G.streak >= 5 ? "Streak " + G.streak + (comboMult() > 1 ? "  ·  x" + comboMult() + " points" : "") : "";
+  $("hearts").innerHTML = [0, 1, 2].map(i => heartSVG(i < G.hearts)).join("");
+}
+$("startBtn").addEventListener("click", () => startGame(false));
+$("againBtn").addEventListener("click", () => startGame(false));
+$("endlessBtn").addEventListener("click", () => { G.endless = true; G.level = LAST_LEVEL + 1; G.zappedThisLevel = 0; G.spawnedThisLevel = 0; G.spawnTimer = 600; G.hearts = 3; G.mode = "playing"; wordBag = []; $("endScreen").classList.add("hidden"); showBanner("Endless Mode!", "Words keep coming. Good luck!"); updateHUD(); });
+$("muteBtn").addEventListener("click", () => { Sound.ensure(); toggleMute(); });
+
+/* On-screen keyboard for touch players */
+(function buildKeyboard() {
+  const rows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
+  const kb = $("keyboard");
+  rows.forEach(r => {
+    const div = document.createElement("div"); div.className = "row";
+    r.split("").forEach(ch => {
+      const b = document.createElement("button");
+      b.textContent = ch.toUpperCase();
+      b.addEventListener("click", () => handleKey(ch));
+      div.appendChild(b);
+    });
+    kb.appendChild(div);
+  });
+  if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch");
+})();
+drawMuteBtn();
+updateHUD();
+
+/* ================================================================
+   Rendering — everything is drawn in code: no image assets.
+   ================================================================ */
+function rr(x, y, w, h, r) {  // rounded-rect path
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
+
+function snakeHead(s) {
+  return { x: laneXAt(s.lane, s.y) + Math.sin(G.time * 5 + s.phase) * 7, y: s.y };
+}
+
+function drawBackground(dt) {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#6ec3ff"); sky.addColorStop(0.6, "#a8e0ff"); sky.addColorStop(1, "#d9f7e8");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+  // sun with a friendly face
+  ctx.fillStyle = "#ffe066"; circle(72, 66, 30); ctx.fill();
+  ctx.fillStyle = "#fff3bf"; circle(72, 66, 22); ctx.fill();
+  ctx.fillStyle = "#22304a"; circle(65, 62, 2.6); ctx.fill(); circle(79, 62, 2.6); ctx.fill();
+  ctx.strokeStyle = "#22304a"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(72, 68, 8, 0.25, Math.PI - 0.25); ctx.stroke();
+
+  // drifting clouds
+  ctx.fillStyle = "rgba(255,255,255,.92)";
+  G.clouds.forEach(c => {
+    c.x += c.v * dt; if (c.x - 70 * c.s > W) c.x = -70 * c.s;
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, 44 * c.s, 17 * c.s, 0, 0, Math.PI * 2);
+    ctx.ellipse(c.x - 26 * c.s, c.y + 5 * c.s, 28 * c.s, 13 * c.s, 0, 0, Math.PI * 2);
+    ctx.ellipse(c.x + 27 * c.s, c.y + 5 * c.s, 30 * c.s, 14 * c.s, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // rolling hills
+  ctx.fillStyle = "#8ce99a";
+  ctx.beginPath(); ctx.ellipse(140, H + 60, 420, 170, 0, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#74d68b";
+  ctx.beginPath(); ctx.ellipse(790, H + 70, 460, 185, 0, Math.PI, Math.PI * 2); ctx.fill();
+
+  // the rails (lanes) the snakes ride toward the hero
+  for (let lane = 0; lane < LANES; lane++) {
+    ctx.strokeStyle = "rgba(255,255,255,.5)";
+    ctx.lineWidth = 5; ctx.setLineDash([4, 22]); ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(laneSpawnX(lane), -10);
+    ctx.quadraticCurveTo(laneXAt(lane, HERO_Y / 2), HERO_Y / 2, laneXAt(lane, HERO_Y + 30), HERO_Y + 30);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // hero's grassy platform + flowers
+  ctx.fillStyle = "#51cf66"; rr(-10, HERO_Y + 44, W + 20, H - HERO_Y - 30, 18); ctx.fill();
+  ctx.fillStyle = "#37b24d"; rr(-10, HERO_Y + 44, W + 20, 12, 6); ctx.fill();
+  const flowerCols = ["#ff8fab", "#ffe066", "#ffffff", "#ffa94d"];
+  for (let i = 0; i < 14; i++) {
+    const fx = 30 + i * 64 + Math.sin(i * 7.3) * 12, fy = HERO_Y + 78 + (i % 3) * 12;
+    ctx.fillStyle = flowerCols[i % 4];
+    for (let p = 0; p < 5; p++) { const a = p / 5 * Math.PI * 2; circle(fx + Math.cos(a) * 4.5, fy + Math.sin(a) * 4.5, 3.2); ctx.fill(); }
+    ctx.fillStyle = "#fab005"; circle(fx, fy, 2.6); ctx.fill();
+  }
+  // danger line where snakes get through
+  ctx.strokeStyle = "rgba(224,49,49,.35)"; ctx.lineWidth = 3; ctx.setLineDash([14, 10]);
+  ctx.beginPath(); ctx.moveTo(16, DANGER_Y + 26); ctx.lineTo(W - 16, DANGER_Y + 26); ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawSnake(s) {
+  const head = snakeHead(s);
+  const segs = 7, gap = 15;
+  // body: circles trailing up the rail, wiggling side to side
+  for (let i = segs; i >= 1; i--) {
+    const sy = s.y - i * gap;
+    const sx = laneXAt(s.lane, Math.max(sy, 0)) + Math.sin(G.time * 5 + s.phase - i * 0.55) * 7;
+    const r = 15 - i * 0.7;
+    ctx.fillStyle = s.color; circle(sx, sy, r); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.28)"; circle(sx, sy + 3, r * 0.55); ctx.fill();  // belly shine
+  }
+  // head
+  ctx.fillStyle = s.color; circle(head.x, head.y, 19); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.30)"; circle(head.x, head.y + 5, 11); ctx.fill();
+  // goofy eyes (one a touch bigger, looking down the track)
+  const look = G.target === s ? 2.5 : 1.2;
+  ctx.fillStyle = "#fff"; circle(head.x - 7, head.y - 6, 6.4); ctx.fill(); circle(head.x + 7.5, head.y - 6, 5.4); ctx.fill();
+  ctx.fillStyle = "#22304a"; circle(head.x - 7 + look, head.y - 4, 3); ctx.fill(); circle(head.x + 7.5 + look, head.y - 4, 2.5); ctx.fill();
+  // rosy cheeks + smile
+  ctx.fillStyle = "rgba(255,120,150,.55)"; circle(head.x - 12, head.y + 4, 4); ctx.fill(); circle(head.x + 12, head.y + 4, 4); ctx.fill();
+  ctx.strokeStyle = "#22304a"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(head.x, head.y + 2, 8, 0.3, Math.PI - 0.3); ctx.stroke();
+  // flicking tongue
+  s.tongue -= 1 / 60;
+  if (s.tongue < -1.6) s.tongue = 0.55 + Math.random() * 0.4;
+  if (s.tongue > 0) {
+    ctx.strokeStyle = "#ff5d73"; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(head.x, head.y + 17);
+    ctx.lineTo(head.x, head.y + 26); ctx.moveTo(head.x, head.y + 26);
+    ctx.lineTo(head.x - 4, head.y + 31); ctx.moveTo(head.x, head.y + 26);
+    ctx.lineTo(head.x + 4, head.y + 31); ctx.stroke();
+  }
+  if (G.target === s) {  // target ring
+    ctx.strokeStyle = "rgba(255,224,102,.95)"; ctx.lineWidth = 3.5;
+    circle(head.x, head.y, 26 + Math.sin(G.time * 7) * 2.5); ctx.stroke();
+  }
+  drawWordBubble(s, head);
+}
+
+function drawWordBubble(s, head) {
+  const word = s.word.toUpperCase();
+  ctx.font = "800 25px 'Baloo 2','Comic Sans MS',sans-serif";
+  const tw = ctx.measureText(word).width;
+  const bw = tw + 30, bh = 40, bx = head.x - bw / 2, by = head.y - 118;
+  ctx.fillStyle = "rgba(20,40,70,.18)"; rr(bx + 3, by + 4, bw, bh, 14); ctx.fill();   // soft shadow
+  ctx.fillStyle = "#ffffff"; rr(bx, by, bw, bh, 14); ctx.fill();
+  ctx.strokeStyle = G.target === s ? "#fab005" : "#b9d6ea"; ctx.lineWidth = 3; rr(bx, by, bw, bh, 14); ctx.stroke();
+  ctx.beginPath();  // little tail pointing at the snake
+  ctx.moveTo(head.x - 7, by + bh - 2); ctx.lineTo(head.x + 7, by + bh - 2); ctx.lineTo(head.x, by + bh + 9); ctx.closePath();
+  ctx.fillStyle = "#ffffff"; ctx.fill();
+  // letters: typed = green, next = pulsing highlight box, rest = ink
+  let cx = head.x - tw / 2;
+  ctx.textBaseline = "middle";
+  for (let i = 0; i < word.length; i++) {
+    const ch = word[i], cw = ctx.measureText(ch).width;
+    if (i === s.typed) {
+      const pulse = 0.55 + Math.sin(G.time * 6) * 0.25;
+      ctx.fillStyle = "rgba(255,224,102," + pulse + ")";
+      rr(cx - 3, by + 6, cw + 6, bh - 12, 7); ctx.fill();
+    }
+    ctx.fillStyle = i < s.typed ? "#2f9e44" : "#22304a";
+    ctx.fillText(ch, cx, by + bh / 2 + 1);
+    cx += cw;
+  }
+  ctx.textBaseline = "alphabetic";
+}
+
+function drawHero() {
+  const x = W / 2, base = HERO_Y + 46;
+  const firing = G.beams.length > 0;
+  // shadow + body (a round, friendly blaster-bot)
+  ctx.fillStyle = "rgba(20,60,30,.25)"; ctx.beginPath(); ctx.ellipse(x, base + 4, 56, 10, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#4dabf7"; rr(x - 34, base - 52, 68, 54, 20); ctx.fill();
+  ctx.fillStyle = "#a5d8ff"; rr(x - 22, base - 44, 44, 26, 12); ctx.fill();
+  // head dome with a happy face
+  ctx.fillStyle = "#e7f5ff"; circle(x, base - 66, 24); ctx.fill();
+  ctx.strokeStyle = "#4dabf7"; ctx.lineWidth = 4; circle(x, base - 66, 24); ctx.stroke();
+  ctx.fillStyle = "#22304a"; circle(x - 8, base - 70, 3.2); ctx.fill(); circle(x + 8, base - 70, 3.2); ctx.fill();
+  ctx.strokeStyle = "#22304a"; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(x, base - 62, 9, 0.25, Math.PI - 0.25); ctx.stroke();
+  // antenna with a star
+  ctx.strokeStyle = "#4dabf7"; ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.moveTo(x, base - 88); ctx.lineTo(x, base - 100); ctx.stroke();
+  drawStar(x, base - 108, 8, "#ffd43b");
+  // blaster arm pointing up the track
+  ctx.save();
+  ctx.translate(x + 30, base - 40);
+  ctx.rotate(firing ? -0.06 : 0);
+  ctx.fillStyle = "#868e96"; rr(-6, -52, 15, 46, 7); ctx.fill();
+  ctx.fillStyle = "#ffa94d"; rr(-8, -60, 19, 14, 6); ctx.fill();
+  if (firing) { ctx.fillStyle = "rgba(255,224,102,.9)"; circle(1, -66, 10 + Math.random() * 5); ctx.fill(); }
+  ctx.restore();
+  // feet
+  ctx.fillStyle = "#1971c2"; rr(x - 36, base - 4, 26, 10, 5); ctx.fill(); rr(x + 10, base - 4, 26, 10, 5); ctx.fill();
+}
+function drawStar(x, y, r, color) {
+  ctx.fillStyle = color; ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const rad = i % 2 === 0 ? r : r * 0.45, a = i / 10 * Math.PI * 2 - Math.PI / 2;
+    ctx[i ? "lineTo" : "moveTo"](x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+  }
+  ctx.closePath(); ctx.fill();
+}
+
+function drawEffects(dt) {
+  // blaster beams
+  G.beams = G.beams.filter(b => (b.life -= dt * 9) > 0);
+  G.beams.forEach(b => {
+    ctx.strokeStyle = "rgba(255,224,102," + (b.life * 0.9) + ")"; ctx.lineWidth = 5; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255," + b.life + ")"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
+  });
+  // particles & floaters
+  G.particles = G.particles.filter(p => (p.life -= p.decay * dt) > 0);
+  G.particles.forEach(p => {
+    if (p.floater) {
+      p.y += p.vy * dt;
+      ctx.globalAlpha = Math.min(1, p.life);
+      ctx.font = "800 27px 'Baloo 2','Comic Sans MS',sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 5; ctx.strokeStyle = "rgba(255,255,255,.85)";
+      ctx.strokeText(p.text, p.x, p.y); ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y);
+      ctx.textAlign = "left"; ctx.globalAlpha = 1;
+    } else {
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 130 * dt;
+      ctx.globalAlpha = Math.max(0, p.life);
+      if (p.star) drawStar(p.x, p.y, p.size + 2, p.color);
+      else { ctx.fillStyle = p.color; circle(p.x, p.y, p.size); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    }
+  });
+}
+
+/* ---------------- Main loop ---------------- */
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  G.time += dt;
+
+  drawBackground(dt);
+  if (G.mode === "playing") {
+    const cfg = levelCfg(G.level);
+    G.spawnTimer -= dt * 1000;
+    if (G.spawnTimer <= 0 && G.spawnedThisLevel < cfg.count && G.snakes.length < cfg.maxOn) {
+      spawnSnake();
+      G.spawnTimer = cfg.spawnMs * (0.8 + Math.random() * 0.45);
+    }
+    // move snakes down their rails; resolve the ones that get through
+    for (const s of G.snakes.slice()) {
+      s.y += s.speed * dt;
+      if (s.y > DANGER_Y) snakeEscaped(s);
+    }
+  }
+  // draw snakes far-to-near so nearer ones overlap correctly
+  G.snakes.slice().sort((a, b) => a.y - b.y).forEach(drawSnake);
+  drawEffects(dt);
+  drawHero();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
