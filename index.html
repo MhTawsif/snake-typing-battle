@@ -140,7 +140,7 @@
       <div class="hud-box"><small>Level <span id="level">1</span></small><span id="progress">0 / 8 zapped</span><div id="streak"></div></div>
       <div class="hud-right">
         <div class="hud-box"><small>Hearts</small><div id="hearts"></div></div>
-        <button id="muteBtn" title="Sound on/off (M)" aria-label="Toggle sound"></button>
+        <button id="muteBtn" title="Sound on/off" aria-label="Toggle sound"></button>
       </div>
     </div>
 
@@ -179,7 +179,7 @@
 
   <!-- Touch keyboard (shown only on touch devices) -->
   <div id="keyboard" aria-hidden="true"></div>
-  <div class="hint">Tip: you can also press M to mute, and P to pause.</div>
+  <div class="hint">Tip: press Esc to pause. The speaker button turns the sound on and off.</div>
 
 <script>
 "use strict";
@@ -392,9 +392,14 @@ function wrongKey() {
   updateHUD();
 }
 window.addEventListener("keydown", (e) => {
-  if (e.key === "m" || e.key === "M") return toggleMute();
-  if ((e.key === "p" || e.key === "P") && (G.mode === "playing" || G.mode === "paused")) return togglePause();
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  // Esc pauses/resumes. While playing, M and P are ordinary typing letters
+  // (words like MOP or MAP need them), so shortcuts must never swallow them.
+  if (e.key === "Escape" && (G.mode === "playing" || G.mode === "paused")) return togglePause();
+  if (G.mode !== "playing") {
+    if (e.key === "m" || e.key === "M") return toggleMute();
+    return;
+  }
   handleKey(e.key);
 });
 
@@ -446,7 +451,7 @@ function finishToScreen(title, msg) {
   updateHUD();
 }
 function togglePause() {
-  if (G.mode === "playing") { G.mode = "paused"; showBanner("Paused", "Press P to keep playing"); }
+  if (G.mode === "playing") { G.mode = "paused"; showBanner("Paused", "Press Esc to keep playing"); }
   else if (G.mode === "paused") { G.mode = "playing"; hideBanner(); }
 }
 let bannerTimer = null;
@@ -617,12 +622,18 @@ function drawWordBubble(s, head) {
   const word = s.word.toUpperCase();
   ctx.font = "800 25px 'Baloo 2','Comic Sans MS',sans-serif";
   const tw = ctx.measureText(word).width;
-  const bw = tw + 30, bh = 40, bx = head.x - bw / 2, by = head.y - 118;
+  const bw = tw + 30, bh = 40, bx = head.x - bw / 2;
+  // Near the top of the track the bubble flips below the head, so the
+  // HUD pills at the top never cover the word the player has to type.
+  const below = head.y < 185;
+  const by = below ? head.y + 34 : head.y - 118;
   ctx.fillStyle = "rgba(20,40,70,.18)"; rr(bx + 3, by + 4, bw, bh, 14); ctx.fill();   // soft shadow
   ctx.fillStyle = "#ffffff"; rr(bx, by, bw, bh, 14); ctx.fill();
   ctx.strokeStyle = G.target === s ? "#fab005" : "#b9d6ea"; ctx.lineWidth = 3; rr(bx, by, bw, bh, 14); ctx.stroke();
   ctx.beginPath();  // little tail pointing at the snake
-  ctx.moveTo(head.x - 7, by + bh - 2); ctx.lineTo(head.x + 7, by + bh - 2); ctx.lineTo(head.x, by + bh + 9); ctx.closePath();
+  if (below) { ctx.moveTo(head.x - 7, by + 2); ctx.lineTo(head.x + 7, by + 2); ctx.lineTo(head.x, by - 9); }
+  else { ctx.moveTo(head.x - 7, by + bh - 2); ctx.lineTo(head.x + 7, by + bh - 2); ctx.lineTo(head.x, by + bh + 9); }
+  ctx.closePath();
   ctx.fillStyle = "#ffffff"; ctx.fill();
   // letters: typed = green, next = pulsing highlight box, rest = ink
   let cx = head.x - tw / 2;
